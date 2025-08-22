@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Breakout Game</title>
+    <style>
+        body {
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background-color: #f0f0f0;
+            overflow: hidden;
+        }
+        canvas {
+            border: 2px solid #333;
+            touch-action: none; /* Prevents default touch behaviors */
+        }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Set canvas size to fit mobile screens
+        const aspectRatio = 4 / 3; // Width-to-height ratio
+        canvas.width = Math.min(window.innerWidth * 0.9, 400);
+        canvas.height = canvas.width / aspectRatio;
+
+        // Game objects
+        const paddle = {
+            width: canvas.width * 0.2,
+            height: canvas.height * 0.03,
+            x: canvas.width / 2 - canvas.width * 0.1,
+            y: canvas.height - canvas.height * 0.05,
+            speed: canvas.width * 0.015
+        };
+
+        const ball = {
+            x: canvas.width / 2,
+            y: canvas.height - canvas.height * 0.1,
+            radius: canvas.width * 0.02,
+            dx: canvas.width * 0.007,
+            dy: -canvas.height * 0.007
+        };
+
+        const brick = {
+            width: canvas.width * 0.18,
+            height: canvas.height * 0.05,
+            padding: canvas.width * 0.02,
+            offsetTop: canvas.height * 0.1,
+            offsetLeft: canvas.width * 0.05,
+            rows: 3,
+            cols: 5
+        };
+
+        let bricks = [];
+        let score = 0;
+        let gameState = 'paused'; // 'paused', 'playing', 'gameover'
+
+        // Initialize bricks
+        function initBricks() {
+            bricks = [];
+            for (let r = 0; r < brick.rows; r++) {
+                bricks[r] = [];
+                for (let c = 0; c < brick.cols; c++) {
+                    bricks[r][c] = { x: 0, y: 0, status: 1 };
+                }
+            }
+        }
+
+        // Draw paddle
+        function drawPaddle() {
+            ctx.beginPath();
+            ctx.rect(paddle.x, paddle.y, paddle.width, paddle.height);
+            ctx.fillStyle = '#007bff';
+            ctx.fill();
+            ctx.closePath();
+        }
+
+        // Draw ball
+        function drawBall() {
+            ctx.beginPath();
+            ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+            ctx.fillStyle = '#dc3545';
+            ctx.fill();
+            ctx.closePath();
+        }
+
+        // Draw bricks
+        function drawBricks() {
+            for (let r = 0; r < brick.rows; r++) {
+                for (let c = 0; c < brick.cols; c++) {
+                    if (bricks[r][c].status === 1) {
+                        const brickX = c * (brick.width + brick.padding) + brick.offsetLeft;
+                        const brickY = r * (brick.height + brick.padding) + brick.offsetTop;
+                        bricks[r][c].x = brickX;
+                        bricks[r][c].y = brickY;
+                        ctx.beginPath();
+                        ctx.rect(brickX, brickY, brick.width, brick.height);
+                        ctx.fillStyle = '#28a745';
+                        ctx.fill();
+                        ctx.closePath();
+                    }
+                }
+            }
+        }
+
+        // Draw score
+        function drawScore() {
+            ctx.font = `${canvas.width * 0.05}px Arial`;
+            ctx.fillStyle = '#333';
+            ctx.fillText(`Score: ${score}`, canvas.width * 0.05, canvas.height * 0.05);
+        }
+
+        // Draw game over
+        function drawGameOver() {
+            ctx.font = `${canvas.width * 0.08}px Arial`;
+            ctx.fillStyle = '#dc3545';
+            ctx.textAlign = 'center';
+            ctx.fillText('Game Over', canvas.width / 2, canvas.height / 2);
+            ctx.font = `${canvas.width * 0.05}px Arial`;
+            ctx.fillText('Tap to Restart', canvas.width / 2, canvas.height / 2 + canvas.height * 0.1);
+            ctx.textAlign = 'left';
+        }
+
+        // Collision detection
+        function collisionDetection() {
+            for (let r = 0; r < brick.rows; r++) {
+                for (let c = 0; c < brick.cols; c++) {
+                    const b = bricks[r][c];
+                    if (b.status === 1) {
+                        if (ball.x > b.x && ball.x < b.x + brick.width &&
+                            ball.y > b.y && ball.y < b.y + brick.height) {
+                            ball.dy = -ball.dy;
+                            b.status = 0;
+                            score += 10;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Move paddle with touch
+        let touchX = null;
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            touchX = e.touches[0].clientX;
+            if (gameState === 'gameover') {
+                score = 0;
+                ball.x = canvas.width / 2;
+                ball.y = canvas.height - canvas.height * 0.1;
+                ball.dx = canvas.width * 0.007;
+                ball.dy = -canvas.height * 0.007;
+                paddle.x = canvas.width / 2 - canvas.width * 0.1;
+                initBricks();
+                gameState = 'playing';
+            } else if (gameState === 'paused') {
+                gameState = 'playing';
+            }
+        });
+
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            const newTouchX = e.touches[0].clientX;
+            const deltaX = newTouchX - touchX;
+            paddle.x += deltaX * (paddle.speed / 10);
+            paddle.x = Math.max(0, Math.min(canvas.width - paddle.width, paddle.x));
+            touchX = newTouchX;
+        });
+
+        // Game loop
+        function gameLoop() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawPaddle();
+            drawBall();
+            drawBricks();
+            drawScore();
+
+            if (gameState === 'playing') {
+                // Move ball
+                ball.x += ball.dx;
+                ball.y += ball.dy;
+
+                // Wall collisions
+                if (ball.x + ball.radius > canvas.width || ball.x - ball.radius < 0) {
+                    ball.dx = -ball.dx;
+                }
+                if (ball.y - ball.radius < 0) {
+                    ball.dy = -ball.dy;
+                }
+                if (ball.y + ball.radius > canvas.height) {
+                    gameState = 'gameover';
+                }
+
+                // Paddle collision
+                if (ball.y + ball.radius > paddle.y &&
+                    ball.x > paddle.x && ball.x < paddle.x + paddle.width) {
+                    ball.dy = -ball.dy;
+                }
+
+                // Brick collisions
+                collisionDetection();
+            } else if (gameState === 'gameover') {
+                drawGameOver();
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Start game
+        initBricks();
+        gameLoop();
+    </script>
+</body>
+</html>
